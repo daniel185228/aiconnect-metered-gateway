@@ -28,6 +28,9 @@ const faultSelect = document.getElementById('fault-select');
 const idemInput = document.getElementById('idem-input');
 const chatForm = document.getElementById('chat-form');
 const submitChatBtn = document.getElementById('btn-submit-chat');
+const presetFailoverBtn = document.getElementById('preset-failover');
+const presetTimeoutBtn = document.getElementById('preset-timeout');
+const faultPresetBtns = new Set([presetFailoverBtn, presetTimeoutBtn]);
 const pathBButtons = [submitChatBtn, ...document.querySelectorAll('.chip')];
 
 let rpcSeq = 1;
@@ -35,6 +38,7 @@ let scenarioSeq = 1;
 let clientConfig = {
   siteKey: 'tp_demo_local_placeholder',
   demoAccountId: 'acct_demo',
+  isProduction: false,
   demoApiKey: null,
 };
 let aiConnect = null;
@@ -585,7 +589,9 @@ async function sendPathBRequest(overrides = {}) {
     });
     return null;
   } finally {
-    for (const btn of pathBButtons) btn.disabled = false;
+    for (const btn of pathBButtons) {
+      btn.disabled = Boolean(clientConfig.isProduction && faultPresetBtns.has(btn));
+    }
   }
 }
 
@@ -627,6 +633,23 @@ async function init() {
   siteKeyEl.textContent = clientConfig.siteKey;
   if (clientConfig.demoApiKey) {
     apiKeyInput.value = clientConfig.demoApiKey;
+  }
+  if (clientConfig.isProduction) {
+    const prodNote = 'Fault injection is disabled in NODE_ENV=production';
+    faultSelect.value = '';
+    faultSelect.disabled = true;
+    faultSelect.title = prodNote;
+    for (const btn of faultPresetBtns) {
+      btn.disabled = true;
+      btn.title = prodNote;
+    }
+    const presetBar = document.querySelector('.preset-bar');
+    if (presetBar) {
+      const note = document.createElement('span');
+      note.className = 'output-meta';
+      note.textContent = '(fault demos disabled in production)';
+      presetBar.appendChild(note);
+    }
   }
 
   // Initialize the real @tensorpass/aiconnect SDK client.
