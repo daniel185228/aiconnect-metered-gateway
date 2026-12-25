@@ -1,0 +1,10 @@
+node_modules
+dist
+.test-dist
+data
+tests
+.git
+.env
+.env.*
+*.sqlite*
+.DS_Store

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Connect Metered Gateway</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="importmap">__IMPORT_MAP_JSON__</script>
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div class="header-copy">
+          <div class="title-row">
+            <h1>aiconnect-metered-gateway</h1>
+            <span class="version-pill">$0 Local Demo</span>
+          </div>
+          <p class="subtitle">
+            Two-path TensorPass demo: Path A (real <code>@tensorpass/aiconnect</code> BYOK + local <code>/api/mcp</code>) and Path B (2-phase SQLite ACID fallback gateway).
+          </p>
+        </div>
+        <div class="status-group" aria-label="Live runtime status">
+          <span id="sdk-status" class="badge badge-neutral">SDK: checking</span>
+          <span id="active-path" class="badge badge-neutral">Active path: resolving</span>
+          <span id="breaker-badges" class="breaker-group"></span>
+        </div>
+      </header>
+
+      <section class="grid">
+        <article class="card">
+          <div class="card-head">
+            <h2>Path A: BYOK SDK &amp; Local MCP Server</h2>
+            <span class="tag">JSON-RPC 2.0</span>
+          </div>
+          <p class="hint">
+            Initialized with <code>new AiConnect({ siteKey })</code> from installed <code>@tensorpass/aiconnect</code>.
+            Site key: <code id="site-key-label">...</code> (local placeholder).
+          </p>
+
+          <div class="actions actions-grid">
+            <button id="btn-connect-wallet" type="button">Connect AI Wallet</button>
+            <button id="btn-mcp-list" type="button" class="secondary">MCP tools/list</button>
+            <button id="btn-mcp-usage" type="button" class="secondary">check_plan_usage</button>
+            <button id="btn-mcp-estimate" type="button" class="secondary">estimate_model_cost</button>
+          </div>
+
+          <div id="path-a-alert" class="alert hidden" role="alert"></div>
+
+          <div class="output-bar">
+            <span id="mcp-meta" class="output-meta" aria-live="polite">Ready</span>
+            <button id="btn-copy-mcp" type="button" class="ghost">Copy JSON</button>
+          </div>
+          <pre id="mcp-output" class="output">Waiting for SDK status...</pre>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Path B: TensorPass Plan Metered Fallback</h2>
+            <span class="tag">2-Phase ACID</span>
+          </div>
+          <p class="hint">
+            Active automatically when no AI Wallet is connected. Runs atomic <code>RESERVE</code> / <code>SETTLE</code> / <code>RELEASE</code> holds in micro-USD against the local Mock Provider.
+          </p>
+
+          <div class="preset-bar" aria-label="Quick demo scenarios">
+            <span class="preset-label">Scenarios:</span>
+            <button id="preset-healthy" type="button" class="chip">Healthy Call</button>
+            <button id="preset-replay" type="button" class="chip">Idempotent Replay (2x)</button>
+            <button id="preset-failover" type="button" class="chip">Failover Test</button>
+            <button id="preset-timeout" type="button" class="chip">Timeout Auto-Release</button>
+          </div>
+
+          <form id="chat-form" class="form">
+            <label>
+              Prompt
+              <textarea id="prompt-input" rows="2" required>Explain how 2-phase credit holds prevent double-spending.</textarea>
+            </label>
+
+            <div class="row">
+              <label>
+                Model
+                <select id="model-select">
+                  <option value="mock-fast">mock-fast</option>
+                  <option value="mock-fallback">mock-fallback</option>
+                  <option value="gpt-4o-mini">gpt-4o-mini</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                </select>
+              </label>
+
+              <label>
+                Max tokens
+                <input id="max-tokens-input" type="number" min="16" max="2048" value="256" />
+              </label>
+
+              <label>
+                Demo fault mode
+                <select id="fault-select">
+                  <option value="">None (healthy)</option>
+                  <option value="primary-error">primary-error (failover)</option>
+                  <option value="all-timeout">all-timeout (auto-release)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="row">
+              <label>
+                Idempotency-Key (optional)
+                <input id="idem-input" type="text" placeholder="e.g. demo-req-1" />
+              </label>
+              <label>
+                API Key (Bearer)
+                <div class="input-group">
+                  <input id="api-key-input" type="password" autocomplete="off" placeholder="Auto-filled in local dev" />
+                  <button id="btn-toggle-key" type="button" class="ghost input-toggle" aria-label="Toggle API key visibility">Show</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="actions">
+              <button id="btn-submit-chat" type="submit">Send via Path B Gateway</button>
+              <button id="btn-refresh-usage" type="button" class="secondary">Refresh Ledger &amp; Health</button>
+            </div>
+          </form>
+
+          <div id="path-b-alert" class="alert hidden" role="alert"></div>
+
+          <div id="ledger-summary" class="metrics"></div>
+
+          <div class="progress-wrap">
+            <div class="progress-labels">
+              <span>Monthly allowance usage (80% / 100% alerts)</span>
+              <span id="usage-pct-label">0%</span>
+            </div>
+            <progress id="usage-progress" value="0" max="100"></progress>
+          </div>
+
+          <div id="result-strip" class="result-strip hidden"></div>
+
+          <div class="output-bar">
+            <span id="gateway-meta" class="output-meta" aria-live="polite">Last gateway response</span>
+            <button id="btn-copy-gateway" type="button" class="ghost">Copy JSON</button>
+          </div>
+          <pre id="gateway-output" class="output">Submit a prompt or click a scenario above to inspect the 2-phase ledger breakdown.</pre>
+
+          <div class="ledger-section">
+            <div class="output-bar">
+              <span class="output-meta">Recent Ledger Entries (latest 8)</span>
+            </div>
+            <div id="ledger-entries" class="ledger-list"></div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
